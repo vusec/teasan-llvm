@@ -93,6 +93,9 @@
 using namespace clang;
 using namespace llvm;
 
+#include "llvm/Transforms/Utils/RedZone.h"
+#include "llvm/Transforms/Utils/TeaSan.h"
+
 #define HANDLE_EXTENSION(Ext)                                                  \
   llvm::PassPluginLibraryInfo get##Ext##PluginInfo();
 #include "llvm/Support/Extension.def"
@@ -1125,6 +1128,12 @@ void EmitAssemblyHelper::RunOptimizationPipeline(
     } else {
       MPM.addPass(PB.buildPerModuleDefaultPipeline(Level));
     }
+  }
+
+  // TEASAN
+  if (!CodeGenOpts.PrepareForLTO) {
+    MPM.addPass(RedZonePass());
+    MPM.addPass(TeaSanPass());
   }
 
   // Link against bitcodes supplied via the -mlink-builtin-bitcode option

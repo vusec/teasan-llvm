@@ -34,6 +34,7 @@
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Target/TargetMachine.h"
 #include "llvm/Target/TargetOptions.h"
+#include "llvm/Transforms/Utils/TeaSan.h"
 
 using namespace llvm;
 
@@ -642,6 +643,17 @@ BitVector X86RegisterInfo::getReservedRegs(const MachineFunction &MF) const {
   // Reserve low half pair registers in case they are used by RA aggressively.
   Reserved.set(X86::TMM0_TMM1);
   Reserved.set(X86::TMM2_TMM3);
+
+  // TEASAN register reservation
+  if (IsTeaSanEnabled()) {
+    Reserved.set(X86::R10);
+    Reserved.set(X86::R11);
+
+    for (MCRegAliasIterator AI(X86::R10, this, true); AI.isValid(); ++AI)
+      Reserved.set(*AI);
+    for (MCRegAliasIterator AI(X86::R11, this, true); AI.isValid(); ++AI)
+      Reserved.set(*AI);
+  }
 
   assert(checkAllSuperRegsMarked(Reserved,
                                  {X86::SIL, X86::DIL, X86::BPL, X86::SPL,

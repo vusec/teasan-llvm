@@ -146,6 +146,9 @@
 #include "llvm/Transforms/Vectorize/SLPVectorizer.h"
 #include "llvm/Transforms/Vectorize/VectorCombine.h"
 
+#include "llvm/Transforms/Utils/RedZone.h"
+#include "llvm/Transforms/Utils/TeaSan.h"
+
 using namespace llvm;
 
 static cl::opt<InliningAdvisorMode> UseInlineAdvisor(
@@ -1876,6 +1879,9 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
     // Emit annotation remarks.
     addAnnotationRemarksPass(MPM);
 
+    // TEASAN
+    MPM.addPass(RedZonePass());
+    MPM.addPass(TeaSanPass());
     return MPM;
   }
 
@@ -1962,6 +1968,9 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
     // Emit annotation remarks.
     addAnnotationRemarksPass(MPM);
 
+    // TEASAN
+    MPM.addPass(RedZonePass());
+    MPM.addPass(TeaSanPass());
     return MPM;
   }
 
@@ -2197,6 +2206,9 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
   // Emit annotation remarks.
   addAnnotationRemarksPass(MPM);
 
+  // TEASAN
+  MPM.addPass(RedZonePass());
+  MPM.addPass(TeaSanPass());
   return MPM;
 }
 
@@ -2314,7 +2326,6 @@ PassBuilder::buildO0DefaultPipeline(OptimizationLevel Level,
     addRequiredLTOPreLinkPasses(MPM);
 
   MPM.addPass(createModuleToFunctionPassAdaptor(AnnotationRemarksPass()));
-
   return MPM;
 }
 
