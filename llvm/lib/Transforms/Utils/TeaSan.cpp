@@ -142,12 +142,25 @@ void TeaSanPass::restoreCanary(LLVMContext &C, CallBase *CB) {
   this->insertCanaryLoad(C, CB->getNextNode());
 }
 
+/* Checks if an intrinsic can compile to a libc call. */
+static bool isLibCIntrinsic(Function *Callee) {
+  if (!Callee->isIntrinsic()) {
+    return false;
+  }
+  auto IID = Callee->getIntrinsicID();
+  auto Name = Intrinsic::getBaseName(IID);
+  // Intrinsics that can compile to libc calls are:
+  // - llvm.mem{set,cpy,move} _without_ .inline.
+  // - llvm.sincospi (https://llvm.org/docs/LangRef.html#id630)
+  return (Name.starts_with("llvm.mem") && !Name.contains(".inline")) || Name.starts_with("llvm.sincospi");
+}
+
 void TeaSanPass::instrumentCall(Function &F, CallBase *CB) {
   LLVMContext &C = CB->getContext();
   Function *Callee = CB->getCalledFunction();
 
   // External library call
-  if (Callee && !Callee->isIntrinsic()) {
+  if (Callee && (!Callee->isIntrinsic() || isLibCIntrinsic(Callee))) {
     if (Callee->isDeclaration() && Callee->hasExternalLinkage()) {
       if (HasTeaSanMode("verbose")) {
         outs() << "  |~ Hooking call to " << Callee->getName() << " to restore canary afterwards\n";

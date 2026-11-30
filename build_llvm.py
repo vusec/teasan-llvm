@@ -4,6 +4,8 @@ import os
 import sys
 import logging
 import subprocess
+import shutil
+import multiprocessing
 
 from pathlib import Path
 
@@ -13,8 +15,11 @@ PREFIX = Path("/usr/local").resolve()
 
 LOG_FILE = (LLVM_ROOT / "build.llvm.log").resolve()
 
-CC = Path("/usr/bin/clang-20")
-CXX = Path("/usr/bin/clang++-20")
+CC = os.getenv("CC", "clang")
+CXX = os.getenv("CXX", "clang++")
+LD = os.getenv("LD", "lld")
+
+JOBS = os.getenv("JOBS", str(multiprocessing.cpu_count()))
 
 log = logging.getLogger()
 log.setLevel(logging.DEBUG)
@@ -44,9 +49,9 @@ def run(cmd, what):
 
 
 def check_env():
-    for compiler in (CC, CXX):
-        if not compiler.is_file() or not os.access(compiler, os.X_OK):
-            fail(f"Compiler not found or not executable: {compiler}")
+    for tool in (CC, CXX, LD, "cmake", "ninja"):
+        if not shutil.which(tool):
+            fail(f"Tool not found or not executable: {tool}")
 
     if not (LLVM_ROOT / "llvm" / "CMakeLists.txt").is_file():
         fail(f"{LLVM_ROOT} does not look like an llvm-project checkout (missing llvm/CMakeLists.txt)")
@@ -80,7 +85,7 @@ def conf():
             "-DLLVM_LINK_LLVM_DYLIB=ON",
             "-DLLVM_OPTIMIZED_TABLEGEN=ON",
             "-DLLVM_STATIC_LINK_CXX_STDLIB=OFF",
-            "-DLLVM_USE_LINKER=lld",
+            f"-DLLVM_USE_LINKER={LD}",
             "-DLLVM_TARGETS_TO_BUILD=X86",
             "-DLLVM_PARALLEL_LINK_JOBS=3",
         ],
@@ -91,7 +96,7 @@ def conf():
 
 def build():
     log.info("\n\nBuilding...")
-    run(["cmake", "--build", BUILD_DIR, "--parallel", "64", "--verbose"], "Build")
+    run(["cmake", "--build", BUILD_DIR, "--parallel", JOBS, "--verbose"], "Build")
     log.info("Build completed\n\n")
 
 
